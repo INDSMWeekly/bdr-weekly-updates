@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>2nd Line Manager Review Tool</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#1a0f2e;color:#e2e8f0;min-height:100vh}
+header{background:linear-gradient(135deg,#2d1b69,#1a0f2e);padding:16px 24px;border-bottom:1px solid #3d2b79;display:flex;align-items:center;justify-content:space-between}
+header h1{color:#a78bfa;font-size:19px;font-weight:700}
+header p{color:#7c6aad;font-size:12px;margin-top:3px}
+.layout{display:flex;min-height:calc(100vh - 62px)}
+.sidebar{width:230px;background:#110a1f;border-right:1px solid #2d1b69;padding:14px 10px;flex-shrink:0;overflow-y:auto}
+.main{flex:1;padding:22px;overflow-y:auto;max-width:880px}
+.slab{font-size:10px;font-weight:700;color:#4a3a7a;text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px;padding-left:6px}
+.seg-card{padding:9px 11px;border-radius:8px;margin-bottom:5px;cursor:pointer;background:#110a1f;border:1px solid #2d1b69;transition:all .15s}
+.seg-card:hover{background:#1a0f2e}
+.seg-card.active{background:#2d1b69;border-color:#7c3aed}
+.seg-name{font-size:14px;font-weight:700;color:#cbd5e1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seg-card.active .seg-name{color:#fff}
+.seg-sub{font-size:11px;color:#4a3a7a;margin-top:2px}
+.badge{font-size:10px;font-weight:700;background:#0f1117;padding:2px 7px;border-radius:10px;flex-shrink:0}
+.card{background:#1e1035;border-radius:11px;padding:18px;border:1px solid #2d1b69;margin-bottom:14px}
+h2{font-size:16px;font-weight:700;color:#a78bfa;margin-bottom:6px}
+.sub{font-size:13px;color:#7c6aad;margin-bottom:16px}
+label{display:block;font-size:10px;font-weight:700;color:#6d5aad;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px;margin-top:11px}
+input[type=text],textarea,select{width:100%;background:#110a1f;border:1px solid #2d1b69;border-radius:7px;padding:8px 11px;font-size:13px;color:#e2e8f0;font-family:inherit;outline:none;transition:border .15s}
+input[type=text]:focus,textarea:focus,select:focus{border-color:#7c3aed}
+textarea{resize:vertical}
+.btn{padding:10px 22px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;font-family:inherit}
+.btn-back{background:#1e1035;color:#94a3b8;border:1px solid #2d1b69}
+.btn-purple{background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff}
+.btn:hover{opacity:.9}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-top:20px;gap:8px}
+.tab-bar{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+.tab{padding:8px 16px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #2d1b69;background:#1e1035;color:#94a3b8;font-family:inherit}
+.tab.active{background:#7c3aed;color:#fff;border-color:#7c3aed}
+.tab:disabled{color:#2d1b69;cursor:not-allowed}
+.field-row{padding:8px 0;border-bottom:1px solid #2d1b69}
+.field-key{font-size:10px;font-weight:700;color:#6d5aad;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+.field-val{font-size:13px;color:#cbd5e1;white-space:pre-wrap;line-height:1.6}
+.win-box{background:#1a0f2e;border:1px solid #7c3aed;border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.win-title{font-size:11px;font-weight:700;color:#a78bfa;margin-bottom:10px;text-transform:uppercase;letter-spacing:.05em}
+.hidden{display:none}
+pre{background:#110a1f;border:1px solid #2d1b69;border-radius:10px;padding:20px;font-size:13px;color:#e2e8f0;white-space:pre-wrap;line-height:1.75;max-height:560px;overflow-y:auto;font-family:'Segoe UI',Arial,sans-serif}
+.empty-state{text-align:center;padding:60px 24px}
+.upload-box{border:2px dashed #2d1b69;border-radius:14px;padding:48px 32px;cursor:pointer;background:#1e1035;max-width:440px;margin:0 auto;text-align:center}
+.upload-box:hover{border-color:#7c3aed}
+.who-card{padding:16px;border-radius:10px;margin-bottom:10px;cursor:pointer;border:2px solid transparent;background:#1e1035;transition:all .15s}
+.who-card:hover{border-color:#7c3aed}
+.who-card.selected{border-color:#7c3aed;background:#2d1b69}
+.who-name{font-size:15px;font-weight:700;color:#e2e8f0}
+.who-segs{font-size:12px;color:#7c6aad;margin-top:4px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>2nd Line Manager Review Tool</h1>
+    <p>Review FLM segment rollups · Generate summary · Export to Director</p>
+  </div>
+  <div id="headerStatus" style="font-size:13px;color:#7c6aad"></div>
+</header>
+
+<div class="layout">
+  <div class="sidebar">
+    <div class="slab">Segments (<span id="segCount">0</span>)</div>
+    <div id="segList"><div style="font-size:12px;color:#4a3a7a;padding:6px;line-height:1.6">No files loaded yet.</div></div>
+    <div style="margin-top:12px">
+      <button class="btn btn-purple" style="width:100%;padding:9px;font-size:12px" onclick="document.getElementById('flmFileInput').click()">+ Add FLM Rollup Files</button>
+      <input type="file" id="flmFileInput" accept=".json,.txt" multiple style="display:none" onchange="handleFLMFiles(this.files)"/>
+    </div>
+    <div id="generateBtn" class="hidden" style="margin-top:8px">
+      <button class="btn btn-purple" style="width:100%;padding:9px;font-size:12px" onclick="showView('generate')">→ Generate Summary</button>
+    </div>
+  </div>
+
+  <div class="main" id="mainArea">
+    <div id="whoScreen">
+      <div class="empty-state">
+        <div style="font-size:48px;margin-bottom:16px">👤</div>
+        <h2 style="color:#a78bfa;font-size:18px;margin-bottom:8px">Who are you?</h2>
+        <p style="color:#7c6aad;font-size:14px;margin-bottom:24px">Select your name to load your segments.</p>
+        <div style="max-width:440px;margin:0 auto;text-align:left">
+          <div class="who-card" onclick="selectManager('Derek Hermansen',['FSI','CMT','SPA','HLS'])">
+            <div class="who-name">Derek Hermansen</div>
+            <div class="who-segs">FSI · CMT · SPA · HLS</div>
+          </div>
+          <div class="who-card" onclick="selectManager('Robb Morgan',['Canada','RCG','HTM'])">
+            <div class="who-name">Robb Morgan</div>
+            <div class="who-segs">Canada · RCG · HTM</div>
+          </div>
+          <div class="who-card" onclick="selectManager('Ben Wenger',['LATAM','PubSec'])">
+            <div class="who-name">Ben Wenger</div>
+            <div class="who-segs">LATAM · PubSec</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="workArea" class="hidden">
+      <div class="empty-state" id="uploadPrompt">
+        <div style="font-size:48px;margin-bottom:16px">📂</div>
+        <h2 style="color:#a78bfa;font-size:18px;margin-bottom:8px">Load FLM Rollup Files</h2>
+        <p style="color:#7c6aad;font-size:14px;margin-bottom:24px">Download the <strong style="color:#94a3b8">.json files</strong> your FLMs exported<br>from their rollup tool and drop them all here.</p>
+        <div class="upload-box" onclick="document.getElementById('flmFileInput').click()" ondrop="ev=>{ev.preventDefault();handleFLMFiles(ev.dataTransfer.files)}" ondragover="event.preventDefault()">
+          <div style="font-size:36px;margin-bottom:8px">⬆</div>
+          <div style="color:#e2e8f0;font-weight:600;font-size:15px">Drop FLM .json files here</div>
+          <div style="color:#7c6aad;font-size:12px;margin-top:6px">or click to browse · multiple files at once</div>
+        </div>
+      </div>
+      <div id="contentArea"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let myName="",mySegs=[];
+let segData={},reviewed={},rollupText="",activeSeg=null,currentView="upload";
+
+function selectManager(name,segs){
+  myName=name;mySegs=segs;
+  document.getElementById("whoScreen").classList.add("hidden");
+  document.getElementById("workArea").classList.remove("hidden");
+  document.querySelector("header h1").textContent="2nd Line Manager — "+name;
+  renderSidebar();
+}
+
+function parseTxt(text){
+  const form={};
+  text.split("\n").forEach(line=>{
+    const idx=line.indexOf(":");
+    if(idx===-1)return;
+    form[line.substring(0,idx).trim()]=line.substring(idx+1).trim();
+  });
+  return{type:"segment_rollup",segment:form["Segment"]||"",flmName:form["Name"]||form["FLM"]||"",bdrCount:1,bdrs:[form],rollupNarrative:text,exportedAt:new Date().toISOString()};
+}
+
+function handleFLMFiles(files){
+  Array.from(files).filter(f=>f.name.endsWith(".json")||f.name.endsWith(".txt")).forEach(file=>{
+    const r=new FileReader();
+    r.onload=e=>{
+      try{
+        let d=file.name.endsWith(".txt")?parseTxt(e.target.result):JSON.parse(e.target.result);
+        let seg=d.segment||"";
+        if(!seg){const fn=file.name.toUpperCase();seg=mySegs.find(s=>fn.includes(s.toUpperCase()))||"";}
+        if(seg==="HLS/SPA")seg="HLS";
+        if(seg&&mySegs.includes(seg)){
+          segData[seg]=d;
+          document.getElementById("uploadPrompt").classList.add("hidden");
+          if(!activeSeg){activeSeg=seg;showView("detail");}
+          else renderSidebar();
+        }
+      }catch(err){console.error(err);}
+    };
+    r.readAsText(file);
+  });
+}
+
+function renderSidebar(){
+  const loaded=Object.keys(segData).length,rev=Object.keys(reviewed).length;
+  document.getElementById("segCount").textContent=mySegs.length;
+  document.getElementById("headerStatus").textContent=loaded+" loaded · "+rev+"/"+loaded+" reviewed";
+  if(rev===loaded&&loaded>0)document.getElementById("generateBtn").classList.remove("hidden");
+  else document.getElementById("generateBtn").classList.add("hidden");
+  document.getElementById("segList").innerHTML=mySegs.map(seg=>{
+    const has=!!segData[seg],done=reviewed[seg],isAct=seg===activeSeg&&currentView!=="generate"&&currentView!=="export";
+    const col=done?"#4ade80":has?"#f59e0b":"#475569";
+    return`<div class="seg-card${isAct?" active":""}" onclick="selectSeg('${seg}')">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div class="seg-name">${seg}</div>
+        <div class="badge" style="color:${col}">${done?"✓":has?"●":"○"}</div>
+      </div>
+      <div class="seg-sub">${has?(segData[seg].flmName||"FLM file loaded"):"Awaiting file"}</div>
+    </div>`;
+  }).join("");
+}
+
+function selectSeg(seg){activeSeg=seg;showView("detail");}
+
+function showView(view){
+  currentView=view;
+  const el=document.getElementById("contentArea");
+  document.getElementById("uploadPrompt").classList.add("hidden");
+  if(view==="detail")renderDetail(el);
+  else if(view==="generate")renderGenerate(el);
+  else if(view==="export")renderExport(el);
+  renderSidebar();
+}
+
+function tabBar(active){
+  const allRev=Object.keys(reviewed).length===Object.keys(segData).length&&Object.keys(segData).length>0;
+  return`<div class="tab-bar">
+    <button class="tab${active==="detail"?" active":""}" onclick="showView('detail')">📋 FLM Rollup</button>
+    <button class="tab${active==="generate"?" active":""}" onclick="${allRev?"showView('generate')":"void(0)"}" ${!allRev?"disabled":""}>⚙️ Generate Summary</button>
+    <button class="tab${active==="export"?" active":""}" onclick="${rollupText?"showView('export')":"void(0)"}" ${!rollupText?"disabled":""}>📤 Export to Director</button>
+  </div>`;
+}
+
+function renderDetail(el){
+  if(!activeSeg||!segData[activeSeg]){el.innerHTML=`<div class="card"><p style="color:#7c6aad">Select a segment or load a file.</p></div>`;return;}
+  const d=segData[activeSeg],narrative=d.rollupNarrative||"No rollup narrative found.",bdrs=d.bdrs||[],isRev=reviewed[activeSeg];
+  const wins=[];
+  bdrs.forEach(b=>{
+    if(b.key_success&&b.key_success!=="n/a")wins.push(["Key Success — "+(b.flm||b.Name||""),b.key_success]);
+    if(b.tx_success&&b.tx_success!=="n/a")wins.push(["Tx Success — "+(b.flm||b.Name||""),b.tx_success]);
+    if(b.key_top_opp_company&&b.key_top_opp_company!=="n/a")wins.push(["Key Top Opp",b.key_top_opp_company]);
+    if(b["Top Key BDR Opportunity"]&&b["Top Key BDR Opportunity"]!=="n/a")wins.push(["Key Top Opp",b["Top Key BDR Opportunity"]]);
+  });
+  const winsHTML=wins.length?`<div class="win-box"><div class="win-title">⭐ Wins & Top Opportunities</div>${wins.map(([k,v])=>`<div style="margin-bottom:8px"><div class="field-key">${k}</div><div style="font-size:13px;color:#c4b5fd">${v}</div></div>`).join("")}</div>`:"";
+  const nextSeg=mySegs.find(s=>s!==activeSeg&&segData[s]&&!reviewed[s]);
+  el.innerHTML=tabBar("detail")+
+    `<div style="background:#2d1b69;border-radius:10px;padding:11px 16px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center">
+      <div><span style="font-size:16px;font-weight:700;color:#fff">${activeSeg}</span><span style="font-size:13px;color:#7c6aad;margin-left:10px">FLM: ${d.flmName||""}</span><span style="font-size:12px;color:#4a3a7a;margin-left:10px">${d.bdrCount||bdrs.length} BDR(s)</span></div>
+      <span style="font-size:11px;color:#4a3a7a">${d.exportedAt?new Date(d.exportedAt).toLocaleDateString():""}</span>
+    </div>`+
+    winsHTML+
+    `<div class="card"><div style="font-size:13px;font-weight:700;color:#a78bfa;margin-bottom:12px">FLM Rollup Narrative</div><pre style="max-height:380px">${escHtml(narrative)}</pre></div>`+
+    `<div class="nav">${isRev?`<span style="color:#4ade80;font-weight:600;font-size:13px">✓ Reviewed</span>`:`<button class="btn btn-purple" onclick="markReviewed('${activeSeg}')">✓ Mark Reviewed</button>`}${nextSeg?`<button class="btn btn-purple" style="font-size:12px;padding:8px 16px" onclick="activeSeg='${nextSeg}';showView('detail')">Next Segment →</button>`:""}</div>`;
+}
+
+function markReviewed(seg){reviewed[seg]=true;renderSidebar();showView("detail");}
+
+function renderGenerate(el){
+  el.innerHTML=tabBar("generate")+
+    `<div class="card"><h2>Generate 2nd Line Summary</h2><p class="sub">Claude will synthesize all FLM rollups into one summary to send to your director.</p>
+    <div style="background:#110a1f;border-radius:9px;padding:12px 14px;margin-bottom:16px">
+      <div style="font-size:11px;font-weight:700;color:#4a3a7a;text-transform:uppercase;margin-bottom:8px">Includes:</div>
+      ${mySegs.map(seg=>`<div style="font-size:13px;color:#c4b5fd;margin-bottom:4px;display:flex;gap:8px"><span style="color:${reviewed[seg]?"#4ade80":segData[seg]?"#f59e0b":"#475569"}">${reviewed[seg]?"✓":segData[seg]?"●":"○"}</span>${seg}${segData[seg]?` <span style="color:#4a3a7a;font-size:11px">— ${segData[seg].flmName||""}</span>`:` <span style="color:#475569;font-size:11px">— No file</span>`}</div>`).join("")}
+    </div>
+    <div id="genError" style="display:none;background:#2a0a0a;border:1px solid #7f1d1d;border-radius:8px;padding:12px;color:#fca5a5;font-size:13px;margin-bottom:12px"></div>
+    <div style="display:flex;justify-content:flex-end"><button class="btn btn-purple" style="font-size:15px;padding:12px 32px" onclick="doGenerate()">✦ Generate Summary</button></div></div>`;
+}
+
+async function doGenerate(){
+  const btn=document.querySelector("#contentArea .btn-purple:last-of-type");
+  btn.textContent="✦ Generating...";btn.disabled=true;
+  const segSummaries=Object.entries(segData).map(([seg,d])=>{
+    const bdrs=d.bdrs||[];
+    return`--- ${seg} | FLM: ${d.flmName||""} | BDRs: ${d.bdrCount||bdrs.length} ---\n${d.rollupNarrative||""}`;
+  }).join("\n\n");
+  const prompt=`You are an expert business development report writer and 2nd line sales manager named ${myName} covering: ${mySegs.join(", ")}. Synthesize the FLM rollup summaries below into one cohesive summary to send to your director. Never use "stakeholders" — use specific titles/personas. Call out individual wins by segment and name. Write professional narrative paragraphs. Highlight cross-segment themes, risks, and standout performance.\n\n2ND LINE MANAGER: ${myName}\nSEGMENTS: ${mySegs.join(", ")}\nWEEK OF: ${new Date().toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"})}\n\nFLM ROLLUP DATA:\n${segSummaries}\n\nGenerate in this exact format:\n\n2ND LINE SUMMARY — ${myName}\nSegments: ${mySegs.join(" | ")}\nWeek of: ${new Date().toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"})}\n\n━━━ OVERALL PIPELINE HEALTH ━━━\n[2-3 sentences on overall pipeline status]\n\n━━━ SEGMENT SCORECARD ━━━\n[One line per segment: Segment | FLM | Status 🟢/🟡/🔴 | Key highlights]\n\n━━━ STANDOUT WINS THIS WEEK ━━━\n[Top wins by segment, BDR name, company, ARR]\n\n━━━ KEY ACCOUNT HIGHLIGHTS ━━━\n[Narrative synthesizing key account activity]\n\n━━━ TRANSFORMATIONAL ACCOUNT HIGHLIGHTS ━━━\n[Narrative synthesizing Tx activity]\n\n━━━ FIREFLY & LLMO SUMMARY ━━━\n[Combined Firefly and LLMO activity and ARR]\n\n━━━ CROSS-SEGMENT THEMES ━━━\n[Patterns in personas, messaging, plays]\n\n━━━ GAPS & RISKS ━━━\n[Which segments are behind? Biggest risks?]\n\n━━━ KEY FOCUS FOR NEXT WEEK ━━━\n[Top 2-3 priorities]\n\n━━━ EVENTS & PLAYS ━━━\n[Most impactful events and plays]`;
+  try{
+    const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1000,messages:[{role:"user",content:prompt}]})});
+    const data=await res.json();
+    rollupText=data.content?.map(b=>b.text||"").join("")||"";
+    if(!rollupText)throw new Error("Empty response");
+    showView("export");
+  }catch(e){
+    const err=document.getElementById("genError");
+    err.style.display="block";err.textContent="Something went wrong. Please try again. ("+e.message+")";
+    btn.textContent="✦ Generate Summary";btn.disabled=false;
+  }
+}
+
+function renderExport(el){
+  el.innerHTML=tabBar("export")+
+    `<div style="background:#1a0f2e;border:1px solid #7c3aed;border-radius:9px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#a78bfa">✓ Summary generated for <strong>${myName}</strong> · Download and send the <strong>.json file</strong> to your director via Teams.</div>`+
+    `<div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+      <button class="btn btn-back" onclick="copyText(this)">Copy Summary</button>
+      <button class="btn btn-purple" style="font-size:13px;padding:8px 18px" onclick="doExport()">⬇ Export &amp; Send to Director</button>
+    </div>`+
+    `<pre>${escHtml(rollupText)}</pre>`;
+}
+
+function copyText(btn){navigator.clipboard.writeText(rollupText).then(()=>{btn.textContent="✓ Copied!";setTimeout(()=>{btn.textContent="Copy Summary";},2000);});}
+
+function doExport(){
+  const payload={type:"slm_summary",slmName:myName,segments:mySegs,segmentData:Object.fromEntries(Object.entries(segData).map(([k,v])=>([k,{flmName:v.flmName,bdrCount:v.bdrCount,bdrs:v.bdrs}]))),summaryNarrative:rollupText,exportedAt:new Date().toISOString()};
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;a.download=`slm_summary_${myName.split(" ")[1]||myName}_${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+}
+
+function escHtml(s){return(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+</script>
+</body>
+</html>

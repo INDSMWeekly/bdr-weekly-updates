@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>FLM Segment Rollup Tool</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#0f1a0f;color:#e2e8f0;min-height:100vh}
+header{background:linear-gradient(135deg,#1a2e1a,#0d1f0d);padding:16px 24px;border-bottom:1px solid #1e3b1e;display:flex;align-items:center;justify-content:space-between}
+header h1{color:#4ade80;font-size:19px;font-weight:700}
+header p{color:#4a7a4a;font-size:12px;margin-top:3px}
+.layout{display:flex;min-height:calc(100vh - 62px)}
+.sidebar{width:220px;background:#0a120a;border-right:1px solid #1e3b1e;padding:14px 10px;flex-shrink:0;overflow-y:auto}
+.main{flex:1;padding:22px;overflow-y:auto;max-width:860px}
+.slab{font-size:10px;font-weight:700;color:#2d5a2d;text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px;padding-left:6px}
+.bdr-card{padding:9px 11px;border-radius:8px;margin-bottom:5px;cursor:pointer;background:#0a120a;border:1px solid #1e3b1e;transition:all .15s}
+.bdr-card:hover{background:#1a2e1a}
+.bdr-card.active{background:#1a3a1a;border-color:#16a34a}
+.bdr-name{font-size:13px;font-weight:600;color:#cbd5e1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px}
+.bdr-card.active .bdr-name{color:#fff}
+.bdr-seg{font-size:11px;color:#4a7a4a;margin-top:2px}
+.badge{font-size:10px;font-weight:700;background:#0f1117;padding:2px 7px;border-radius:10px;flex-shrink:0}
+.card{background:#1a2e1a;border-radius:11px;padding:18px;border:1px solid #2d4a2d;margin-bottom:14px}
+h2{font-size:16px;font-weight:700;color:#4ade80;margin-bottom:6px}
+.sub{font-size:13px;color:#4a7a4a;margin-bottom:16px}
+label{display:block;font-size:10px;font-weight:700;color:#4a7a4a;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px;margin-top:11px}
+input[type=text],textarea,select{width:100%;background:#0d1f0d;border:1px solid #2d4a2d;border-radius:7px;padding:8px 11px;font-size:13px;color:#e2e8f0;font-family:inherit;outline:none;transition:border .15s}
+input[type=text]:focus,textarea:focus,select:focus{border-color:#16a34a}
+textarea{resize:vertical}
+.btn{padding:10px 22px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;font-family:inherit}
+.btn-back{background:#1a2e1a;color:#94a3b8;border:1px solid #2d4a2d}
+.btn-green{background:linear-gradient(135deg,#16a34a,#15803d);color:#fff}
+.btn:hover{opacity:.9}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-top:20px;gap:8px}
+.tab-bar{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+.tab{padding:8px 16px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #2d4a2d;background:#1a2e1a;color:#94a3b8;font-family:inherit}
+.tab.active{background:#16a34a;color:#fff;border-color:#16a34a}
+.tab:disabled{color:#2d4a2d;cursor:not-allowed}
+.field-row{padding:8px 0;border-bottom:1px solid #2d4a2d}
+.field-key{font-size:10px;font-weight:700;color:#2d7a2d;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+.field-val{font-size:13px;color:#cbd5e1;white-space:pre-wrap;line-height:1.6}
+.win-box{background:#0d2a0d;border:1px solid #16a34a;border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.win-title{font-size:11px;font-weight:700;color:#4ade80;margin-bottom:10px;text-transform:uppercase;letter-spacing:.05em}
+.info-green{background:#0d2a0d;border:1px solid #16a34a;border-radius:8px;padding:10px 14px;font-size:12px;color:#4ade80;margin-top:8px}
+.hidden{display:none}
+pre{background:#0d1f0d;border:1px solid #2d4a2d;border-radius:10px;padding:20px;font-size:13px;color:#e2e8f0;white-space:pre-wrap;line-height:1.75;max-height:560px;overflow-y:auto;font-family:'Segoe UI',Arial,sans-serif}
+.empty-state{text-align:center;padding:60px 24px}
+.empty-state .icon{font-size:48px;margin-bottom:16px}
+.upload-box{border:2px dashed #2d4a2d;border-radius:14px;padding:48px 32px;cursor:pointer;background:#1a2e1a;max-width:440px;margin:0 auto;text-align:center}
+.upload-box:hover{border-color:#16a34a}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>FLM Segment Rollup Tool</h1>
+    <p>Review BDR submissions · Generate segment summary · Export to Director</p>
+  </div>
+  <div id="headerStatus" style="font-size:13px;color:#4a7a4a"></div>
+</header>
+
+<div class="layout">
+  <div class="sidebar">
+    <div class="slab">BDRs (<span id="bdrCount">0</span>)</div>
+    <div id="bdrList"><div style="font-size:12px;color:#2d5a2d;padding:6px;line-height:1.6">No BDR files loaded yet.</div></div>
+    <div style="margin-top:12px">
+      <button class="btn btn-green" style="width:100%;padding:9px;font-size:12px" onclick="document.getElementById('bdrFileInput').click()">+ Add BDR Files</button>
+      <input type="file" id="bdrFileInput" accept=".txt,.json" multiple style="display:none" onchange="handleBDRFiles(this.files)"/>
+    </div>
+    <div id="generateBtn" class="hidden" style="margin-top:8px">
+      <button class="btn btn-green" style="width:100%;padding:9px;font-size:12px" onclick="showTab('generate')">→ Generate Rollup</button>
+    </div>
+  </div>
+
+  <div class="main" id="mainArea">
+    <div class="empty-state">
+      <div class="icon">📂</div>
+      <h2 style="color:#4ade80;font-size:18px;margin-bottom:8px">Load Your BDR Submissions</h2>
+      <p style="color:#4a7a4a;font-size:14px;line-height:1.7;margin-bottom:24px">Download the <strong style="color:#94a3b8">.txt files</strong> from your SharePoint folder<br>and drop them all here at once.</p>
+      <div class="upload-box" onclick="document.getElementById('bdrFileInput').click()" ondrop="ev=>{ev.preventDefault();handleBDRFiles(ev.dataTransfer.files)}" ondragover="event.preventDefault()">
+        <div style="font-size:36px;margin-bottom:8px">⬆</div>
+        <div style="color:#e2e8f0;font-weight:600;font-size:15px">Drop all BDR .txt files here</div>
+        <div style="color:#4a7a4a;font-size:12px;margin-top:6px">or click to browse · multiple files at once</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let bdrs=[], activeIdx=null, reviewed={}, rollupText="";
+const SEGS=["FSI","HLS","SPA","CMT","Canada","HTM","RCG"];
+
+// Parse the plain text file format from Power Automate
+function parseTxt(text){
+  const form={};
+  const lines=text.split("\n");
+  lines.forEach(line=>{
+    const idx=line.indexOf(":");
+    if(idx===-1)return;
+    const key=line.substring(0,idx).trim();
+    const val=line.substring(idx+1).trim();
+    if(key)form[key]=val;
+  });
+  // Map to internal keys
+  return {
+    flm: form["Name"]||"",
+    segment: form["Segment"]||"",
+    key_ss3_activities: form["Key BDR SS3 Activities"]||"",
+    key_progression: form["Key BDR Progression Activies"]||form["Key BDR Progression Activities"]||"",
+    key_personas: form["Key BDR Personas Responded Best"]||"",
+    key_success: form["Key BDR Success Story"]||"",
+    tx_ss3_activities: form["Tx ADR SS3 Activiteis"]||form["Tx ADR SS3 Activities"]||"",
+    tx_progression: form["Tx ADR Progression Activities"]||"",
+    tx_personas: form["Tx ADR Persona Responded Best"]||"",
+    tx_success: form["Tx ADR Success Story"]||"",
+    firefly_arr: form["Firefly ARR (XDR)"]||"",
+    firefly_activities: form["Firefly Activity (XDR)"]||"",
+    llmo_arr: form["LLMO ARR (XDR)"]||"",
+    llmo_activities: form["LLMO Activity (XDR)"]||"",
+    deliverables: form["Deliverables | Activities Planned Next Week"]||"",
+    key_top_opp_company: form["Top Key BDR Opportunity"]||"",
+    key_top_opp_dr: form["Top Key BDR DR"]||"",
+    key_top_opp_products: form["Top Key BDR Product(s)"]||"",
+    key_top_opp_desc: form["Top Key BDR Activities"]||"",
+    tx_top_opp_company: form["Top Tx ADR Opportunity"]||"",
+    tx_top_opp_dr: form["Top Tx ADR DR"]||"",
+    tx_top_opp_products: form["Top Tx ADR Product(s)"]||"",
+    tx_top_opp_desc: form["Top Tx ADR Activities"]||"",
+    event1_name: form["Event 1"]||"",
+    event1_desc: form["Event 1 Activity"]||"",
+    event2_name: form["Event 2"]||"",
+    event2_desc: form["Event 2 Activity"]||"",
+    play1: form["Top Producing Play 1"]||"",
+    play2: form["Top Producting Play 2"]||form["Top Producing Play 2"]||"",
+    raw: text
+  };
+}
+
+function handleBDRFiles(files){
+  let pending=0;
+  Array.from(files).filter(f=>f.name.endsWith(".txt")||f.name.endsWith(".json")).forEach(file=>{
+    pending++;
+    const r=new FileReader();
+    r.onload=e=>{
+      try{
+        let parsed;
+        if(file.name.endsWith(".json")){
+          const d=JSON.parse(e.target.result);
+          parsed=d.form?d:{form:d,exportedAt:new Date().toISOString()};
+        } else {
+          parsed={form:parseTxt(e.target.result),exportedAt:new Date().toISOString(),fileName:file.name};
+        }
+        bdrs.push(parsed);
+      }catch(err){console.error(err);}
+      pending--;
+      if(pending===0){renderSidebar();if(activeIdx===null&&bdrs.length>0){activeIdx=0;showTab("detail");}}
+    };
+    r.readAsText(file);
+  });
+}
+
+function renderSidebar(){
+  const list=document.getElementById("bdrList");
+  document.getElementById("bdrCount").textContent=bdrs.length;
+  document.getElementById("headerStatus").textContent=Object.keys(reviewed).length+"/"+bdrs.length+" reviewed";
+  if(Object.keys(reviewed).length===bdrs.length&&bdrs.length>0)document.getElementById("generateBtn").classList.remove("hidden");
+  list.innerHTML=bdrs.map((b,i)=>{
+    const f=b.form||{};
+    const isDone=reviewed[i];const isActive=i===activeIdx;
+    const color=isDone?"#4ade80":isActive?"#60a5fa":"#f59e0b";
+    return `<div class="bdr-card${isActive?" active":""}" onclick="setActive(${i})">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div class="bdr-name">${f.flm||"Unknown BDR"}</div>
+        <div class="badge" style="color:${color}">${isDone?"✓":"●"}</div>
+      </div>
+      <div class="bdr-seg">${f.segment||"No segment"}</div>
+    </div>`;
+  }).join("");
+}
+
+function setActive(i){activeIdx=i;showTab("detail");}
+
+function showTab(tab){
+  const main=document.getElementById("mainArea");
+  if(tab==="detail"&&bdrs[activeIdx])renderDetail(bdrs[activeIdx],main);
+  else if(tab==="generate")renderGenerate(main);
+  else if(tab==="export")renderExport(main);
+  renderSidebar();
+}
+
+function tabBar(active){
+  const allReviewed=Object.keys(reviewed).length===bdrs.length&&bdrs.length>0;
+  return `<div class="tab-bar">
+    <button class="tab${active==="detail"?" active":""}" onclick="showTab('detail')">📋 BDR Submission</button>
+    <button class="tab${active==="generate"?" active":""}" onclick="${allReviewed?"showTab('generate')":"void(0)"}" ${!allReviewed?"disabled":""}>⚙️ Generate Rollup</button>
+    <button class="tab${active==="export"?" active":""}" onclick="${rollupText?"showTab('export')":"void(0)"}" ${!rollupText?"disabled":""}>📤 Export</button>
+  </div>`;
+}
+
+function renderDetail(b,el){
+  const f=b.form||{};
+  const fields=[
+    ["BDR Name",f.flm],["Segment",f.segment],
+    ["Key SS3 Activities",f.key_ss3_activities],["Key Progression",f.key_progression],
+    ["Key Personas",f.key_personas],["Key Success Story",f.key_success],
+    ["Tx SS3 Activities",f.tx_ss3_activities],["Tx Progression",f.tx_progression],
+    ["Tx Personas",f.tx_personas],["Tx Success Story",f.tx_success],
+    ["Firefly Activities",f.firefly_activities],["Firefly ARR",f.firefly_arr],
+    ["LLMO Activities",f.llmo_activities],["LLMO ARR",f.llmo_arr],
+    ["Deliverables",f.deliverables],
+    ["Key Top Opp – Company",f.key_top_opp_company],["Key Top Opp – DR",f.key_top_opp_dr],
+    ["Key Top Opp – Products",f.key_top_opp_products],["Key Top Opp – Activities",f.key_top_opp_desc],
+    ["Tx Top Opp – Company",f.tx_top_opp_company],["Tx Top Opp – DR",f.tx_top_opp_dr],
+    ["Tx Top Opp – Products",f.tx_top_opp_products],["Tx Top Opp – Activities",f.tx_top_opp_desc],
+    ["Event 1",f.event1_name],["Event 1 Activity",f.event1_desc],
+    ["Event 2",f.event2_name],["Event 2 Activity",f.event2_desc],
+    ["Play 1",f.play1],["Play 2",f.play2]
+  ];
+  const wins=[["Key Success Story",f.key_success],["Tx Success Story",f.tx_success],
+    ["Key Top Opp",f.key_top_opp_company],["Tx Top Opp",f.tx_top_opp_company]].filter(([,v])=>v&&v!=="n/a");
+  const winsHTML=wins.length?`<div class="win-box"><div class="win-title">⭐ Wins &amp; Top Opportunities</div>${wins.map(([k,v])=>`<div style="margin-bottom:8px"><div class="field-key">${k}</div><div style="font-size:13px;color:#a7f3a7">${v}</div></div>`).join("")}</div>`:"";
+  const allFields=fields.filter(([,v])=>v&&v!=="n/a").map(([k,v])=>`<div class="field-row"><div class="field-key">${k}</div><div class="field-val">${v}</div></div>`).join("");
+  const isReviewed=reviewed[activeIdx];
+  const nextBtn=activeIdx<bdrs.length-1?`<button class="btn btn-green" style="font-size:12px;padding:8px 16px" onclick="activeIdx++;showTab('detail')">Next BDR →</button>`:"";
+  el.innerHTML=tabBar("detail")+
+    `<div style="background:#1a3a1a;border-radius:10px;padding:11px 16px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center">
+      <div><span style="font-size:15px;font-weight:700;color:#fff">${f.flm||"Unknown BDR"}</span><span style="font-size:13px;color:#4a7a4a;margin-left:10px">${f.segment||""}</span></div>
+      <span style="font-size:11px;color:#2d5a2d">${b.exportedAt?new Date(b.exportedAt).toLocaleDateString():""}</span>
+    </div>`+
+    winsHTML+
+    `<div class="card"><div style="font-size:13px;font-weight:700;color:#4ade80;margin-bottom:12px">Full Submission</div>${allFields}</div>`+
+    `<div class="nav">${isReviewed?`<span style="color:#4ade80;font-weight:600;font-size:13px">✓ Reviewed</span>`:`<button class="btn btn-green" onclick="markReviewed()">✓ Mark Reviewed</button>`}${nextBtn}</div>`;
+}
+
+function markReviewed(){reviewed[activeIdx]=true;renderSidebar();showTab("detail");}
+
+function renderGenerate(el){
+  el.innerHTML=tabBar("generate")+
+    `<div class="card">
+      <h2>Generate Segment Rollup</h2>
+      <p class="sub">Confirm your segment and name, then generate the rollup from all ${bdrs.length} BDR submissions.</p>
+      <label>Your Segment</label>
+      <select id="gSegment" onchange="checkSegWarning()">
+        <option value="">Select segment...</option>
+        ${SEGS.map(s=>`<option>${s}</option>`).join("")}
+        <optgroup label="Multi-Segment FLMs"><option value="HLS/SPA">HLS/SPA (Combined)</option></optgroup>
+      </select>
+      <div id="segWarning"></div>
+      <label>Your Name (FLM)</label>
+      <input type="text" id="gFlm" placeholder="Your full name"/>
+      <div style="background:#0d2a0d;border-radius:9px;padding:12px 14px;margin-top:16px;margin-bottom:16px">
+        <div style="font-size:11px;font-weight:700;color:#2d7a2d;text-transform:uppercase;margin-bottom:8px">Rollup includes ${bdrs.length} BDR(s):</div>
+        ${bdrs.map((b,i)=>`<div style="font-size:13px;color:#a7f3a7;margin-bottom:4px;display:flex;gap:8px"><span style="color:${reviewed[i]?"#4ade80":"#f59e0b"};font-size:11px">${reviewed[i]?"✓":"●"}</span>${b.form?.flm||"Unknown"} — ${b.form?.segment||""}</div>`).join("")}
+      </div>
+      <div id="genError" style="display:none;background:#2a0a0a;border:1px solid #7f1d1d;border-radius:8px;padding:12px;color:#fca5a5;font-size:13px;margin-bottom:12px"></div>
+      <div style="display:flex;justify-content:flex-end">
+        <button class="btn btn-green" style="font-size:15px;padding:12px 32px" onclick="doGenerate()">✦ Generate Segment Rollup</button>
+      </div>
+    </div>`;
+}
+
+function checkSegWarning(){
+  const s=document.getElementById("gSegment").value;
+  const w=document.getElementById("segWarning");
+  w.innerHTML=s==="HLS/SPA"?`<div class="info-green">ℹ This rollup will cover both HLS and SPA segments together.</div>`:"";
+}
+
+async function doGenerate(){
+  const seg=document.getElementById("gSegment").value;
+  const flm=document.getElementById("gFlm").value.trim();
+  if(!seg||!flm){alert("Please select a segment and enter your name.");return;}
+  const btn=document.querySelector("#mainArea .btn-green:last-of-type");
+  btn.textContent="✦ Generating...";btn.disabled=true;
+
+  const bdrSummaries=bdrs.map((b,i)=>{
+    const f=b.form||{};
+    return `--- BDR ${i+1}: ${f.flm||"Unknown"} (${f.segment||""}) ---
+Key SS3 Activities: ${f.key_ss3_activities||""}
+Key Progression: ${f.key_progression||""}
+Key Personas: ${f.key_personas||""}
+Key Success Story: ${f.key_success||""}
+Tx SS3 Activities: ${f.tx_ss3_activities||""}
+Tx Progression: ${f.tx_progression||""}
+Tx Personas: ${f.tx_personas||""}
+Tx Success Story: ${f.tx_success||""}
+Firefly Activities: ${f.firefly_activities||""} | Firefly ARR: ${f.firefly_arr||""}
+LLMO Activities: ${f.llmo_activities||""} | LLMO ARR: ${f.llmo_arr||""}
+Deliverables: ${f.deliverables||""}
+Key Top Opp: ${f.key_top_opp_company||""} | DR: ${f.key_top_opp_dr||""} | Products: ${f.key_top_opp_products||""} | Activities: ${f.key_top_opp_desc||""}
+Tx Top Opp: ${f.tx_top_opp_company||""} | DR: ${f.tx_top_opp_dr||""} | Products: ${f.tx_top_opp_products||""} | Activities: ${f.tx_top_opp_desc||""}
+Event 1: ${f.event1_name||""} — ${f.event1_desc||""}
+Event 2: ${f.event2_name||""} — ${f.event2_desc||""}
+Play 1: ${f.play1||""} | Play 2: ${f.play2||""}`;
+  }).join("\n\n");
+
+  const prompt=`You are an expert business development report writer. Synthesize weekly activity inputs from ${bdrs.length} BDRs in the ${seg} segment into a single cohesive segment rollup summary for the FLM to send to their director.
+
+RULES: Never use "stakeholders" — use specific titles/personas. Call out individual BDR wins BY NAME. Write professional narrative paragraphs. Highlight themes across the team. Be specific with dollar amounts, company names, personas. Include LLMO activity alongside Firefly where present.
+
+SEGMENT: ${seg} | FLM: ${flm} | BDRs: ${bdrs.length}
+
+BDR INPUTS:
+${bdrSummaries}
+
+Generate in this exact format:
+
+SEGMENT ROLLUP — ${seg}
+FLM: ${flm}
+Week of: ${new Date().toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"})}
+BDRs Reporting: ${bdrs.length}
+
+━━━ KEY ACCOUNTS SUMMARY ━━━
+[2-3 paragraph narrative. Call out individual wins by BDR name.]
+
+━━━ TRANSFORMATIONAL ACCOUNTS SUMMARY ━━━
+[2-3 paragraph narrative. Call out individual wins by BDR name.]
+
+━━━ FIREFLY & LLMO SUMMARY ━━━
+[Narrative of team Firefly and LLMO activity and combined ARR impact]
+
+━━━ INDIVIDUAL WINS & SUCCESS STORIES ━━━
+[Bullet list: each notable win by BDR name, company, ARR, brief description]
+
+━━━ PERSONAS & MESSAGING THEMES ━━━
+[What personas and messaging resonated across the team? Highlight patterns.]
+
+━━━ DELIVERABLES & NEXT WEEK FOCUS ━━━
+[Synthesize the team's focus areas for next week]
+
+━━━ EVENTS & PLAYS ━━━
+[Summarize event participation and top plays across the team]`;
+
+  try{
+    const res=await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1000,messages:[{role:"user",content:prompt}]})
+    });
+    const data=await res.json();
+    rollupText=data.content?.map(b=>b.text||"").join("")||"";
+    if(!rollupText)throw new Error("Empty response");
+    window._seg=seg;window._flm=flm;
+    showTab("export");
+  }catch(e){
+    const err=document.getElementById("genError");
+    err.style.display="block";err.textContent="Something went wrong. Please try again. ("+e.message+")";
+    btn.textContent="✦ Generate Segment Rollup";btn.disabled=false;
+  }
+}
+
+function renderExport(el){
+  el.innerHTML=tabBar("export")+
+    `<div style="background:#0d2a0d;border:1px solid #16a34a;border-radius:9px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#4ade80">
+      ✓ Rollup generated for <strong>${window._seg||""}</strong> · ${bdrs.length} BDRs · Download and send the <strong>.json file</strong> to your director via Teams.
+    </div>`+
+    `<div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+      <button class="btn" style="background:#1a2e1a;border:1px solid #2d4a2d;color:#94a3b8;font-size:13px;padding:8px 18px" onclick="copyRollup(this)">Copy Rollup</button>
+      <button class="btn btn-green" style="font-size:13px;padding:8px 18px" onclick="doExport()">⬇ Export &amp; Send to Director</button>
+    </div>`+
+    `<pre>${escHtml(rollupText)}</pre>`;
+}
+
+function copyRollup(btn){
+  navigator.clipboard.writeText(rollupText).then(()=>{
+    btn.textContent="✓ Copied!";
+    setTimeout(()=>{btn.textContent="Copy Rollup";},2000);
+  });
+}
+
+function doExport(){
+  const payload={
+    type:"segment_rollup",
+    segment:window._seg||"",
+    flmName:window._flm||"",
+    bdrCount:bdrs.length,
+    bdrs:bdrs.map(b=>b.form),
+    rollupNarrative:rollupText,
+    exportedAt:new Date().toISOString()
+  };
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download=`segment_rollup_${(window._seg||"seg").toLowerCase().replace(/\//g,"_")}_${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+}
+
+function escHtml(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+</script>
+</body>
+</html>
